@@ -1,9 +1,11 @@
-import { IS_POKI } from '../platform'
+import { FULL_VIEWPORT, IS_IOS, RENDER_SCALE } from '../platform'
+import { smoothTextures } from '../smoothTextures'
 import { poki } from '../poki'
-import { SkinsAndAnimationBoundsProvider, type SpineGameObject } from '@esotericsoftware/spine-phaser-v4'
+import { SkinsAndAnimationBoundsProvider, type SpineGameObject, type SpinePlugin } from '@esotericsoftware/spine-phaser-v4'
 import Phaser from 'phaser'
 import { getEquippedJumpEffect } from '../jumpEffects'
 import { EventBus } from '../EventBus'
+import { paintCanvas, preloadStorm, RES, StormChaser } from '../StormChaser'
 import {
   addCoins,
   addTotalCoinsCollected,
@@ -148,6 +150,25 @@ interface PlatformTextureMeta {
   bodyRightPct: number
 }
 
+// Everything drawn much smaller than its source art.
+const SHRUNK_TEXTURES = [
+  'panda-atlas!panda-game.png',
+  'bat-atlas!bat-1080p.png',
+  'land-normal-1',
+  'land-normal-2',
+  'land-normal-3',
+  'land-moving',
+  'land-hazard',
+  'land-spring-anim',
+  'land-crumble-anim',
+  'pickup-star-anim',
+  'pickup-rocket',
+  'pickup-shield',
+  'pickup-magnet',
+  'pickup-wings-anim',
+  'pickup-parachute',
+]
+
 const SPRING_ANIM_FRAMES = [
   'spring_01_idle.png',
   'spring_02_compress.png',
@@ -263,15 +284,15 @@ export class MainScene extends Phaser.Scene {
   private get viewportHeight() { return this.worldHeight }
 
   private fitViewport() {
-    if (!IS_POKI) return
+    if (!FULL_VIEWPORT) return
     const zoom = Math.min(this.scale.width / GAME_WIDTH, this.scale.height / this.worldHeight)
     this.cameras.main.setOrigin(0, 0).setZoom(zoom)
     this.cameras.main.scrollX = (GAME_WIDTH - this.scale.width / zoom) / 2
-    document.documentElement.style.setProperty('--play-width', (GAME_WIDTH * zoom) + 'px')
+    document.documentElement.style.setProperty('--play-width', (GAME_WIDTH * zoom / RENDER_SCALE) + 'px')
     const backdropScale = Math.max(this.scale.width / zoom / 941, this.worldHeight / 1672) * 3
     for (const layer of this.bgLayers) if (layer.active) layer.setScale(backdropScale)
     if (this.startPrompt?.active) {
-      this.startPrompt.setPosition(this.scale.width / zoom / 2, this.scale.height / zoom / 2).setScale(1 / zoom)
+      this.startPrompt.setPosition(this.scale.width / zoom / 2, this.scale.height / zoom / 2).setScale(RENDER_SCALE / zoom)
     }
   }
 
@@ -307,9 +328,8 @@ export class MainScene extends Phaser.Scene {
   private waterfallDebugMode = false
 
   private chaserY = 0
-  private chaserGraphics?: Phaser.GameObjects.Graphics
+  private storm!: StormChaser
   private jumpEffect?: Phaser.GameObjects.Particles.ParticleEmitter
-  private chaserMist?: Phaser.GameObjects.Particles.ParticleEmitter
   private waitingForStart = true
   private startPrompt?: Phaser.GameObjects.Text
   private gameOver = false
@@ -336,6 +356,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   preload() {
+    preloadStorm(this)
     for (const layer of BCG_LAYERS) {
       this.load.image(layer.key, `${import.meta.env.BASE_URL}assets/bcg_layers/${layer.file}`)
     }
@@ -370,7 +391,7 @@ export class MainScene extends Phaser.Scene {
       `${import.meta.env.BASE_URL}assets/upgrades/wings-flap-spritesheet.json`,
     )
     this.load.image('pickup-parachute', `${import.meta.env.BASE_URL}assets/upgrades/parachute.png`)
-    this.load.spineAtlas('panda-atlas', `${import.meta.env.BASE_URL}assets/hero/panda-idle-1080p.atlas`)
+    this.load.spineAtlas('panda-atlas', `${import.meta.env.BASE_URL}assets/hero/panda-game.atlas`)
     this.load.spineSkeleton('panda-data', `${import.meta.env.BASE_URL}assets/hero/panda-idle.json`)
     this.load.spineAtlas('bat-atlas', `${import.meta.env.BASE_URL}assets/enemies/bat-1080p.atlas`)
     this.load.spineSkeleton('bat-data', `${import.meta.env.BASE_URL}assets/enemies/bat.json`)
@@ -389,7 +410,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   create() {
-    this.worldHeight = IS_POKI ? Math.max(GAME_HEIGHT, GAME_WIDTH * this.scale.height / this.scale.width) : GAME_HEIGHT
+    this.worldHeight = FULL_VIEWPORT ? Math.max(GAME_HEIGHT, GAME_WIDTH * this.scale.height / this.scale.width) : GAME_HEIGHT
     this.fitViewport()
     this.scale.on('resize', this.fitViewport, this)
     this.events.once('shutdown', () => this.scale.off('resize', this.fitViewport, this))
@@ -431,9 +452,14 @@ export class MainScene extends Phaser.Scene {
     // check in update() instead of coming to rest on this physical bound
     this.physics.resume()
     this.physics.world.setBounds(0, -1_000_000, GAME_WIDTH, 2_000_000)
-    this.cameras.main.setBounds(IS_POKI ? -1_000_000 : 0, -1_000_000, IS_POKI ? 2_000_000 : GAME_WIDTH, 2_000_000)
+    this.cameras.main.setBounds(FULL_VIEWPORT ? -1_000_000 : 0, -1_000_000, FULL_VIEWPORT ? 2_000_000 : GAME_WIDTH, 2_000_000)
     this.fitViewport()
 
+    // Creating the atlases first, so Spine doesn't reset the smooth filter later.
+    const { spine } = this as unknown as { spine: SpinePlugin }
+    spine.getAtlas('panda-atlas')
+    spine.getAtlas('bat-atlas')
+    smoothTextures(this, SHRUNK_TEXTURES)
     this.createTextures()
     this.createAnimations()
     this.createBackground()
@@ -484,7 +510,7 @@ export class MainScene extends Phaser.Scene {
     body.setAllowGravity(false)
     this.player.animationState.setAnimation(0, 'jump', true)
     this.player.animationState.timeScale = 0
-    this.startPrompt = this.add.text(GAME_WIDTH / 2, this.viewportHeight / 2, 'Tap or click to start', {
+    this.startPrompt = this.add.text(GAME_WIDTH / 2, this.viewportHeight / 2, IS_IOS ? 'Tap to start' : 'Tap or click to start', {
       fontFamily: 'Segoe UI, Arial, sans-serif',
       fontSize: '24px',
       fontStyle: 'bold',
@@ -493,6 +519,7 @@ export class MainScene extends Phaser.Scene {
       strokeThickness: 5,
       backgroundColor: '#0f3d2ecc',
       padding: { x: 18, y: 12 },
+      resolution: RENDER_SCALE,
     }).setOrigin(0.5).setScrollFactor(0).setDepth(20)
     this.fitViewport()
 
@@ -637,38 +664,37 @@ export class MainScene extends Phaser.Scene {
 
   private createTextures() {
     if (!this.textures.exists('shield-aura')) {
-      const size = PLAYER_DISPLAY_SIZE + 16
+      // drawn larger and scaled back down where it's used, to stay sharp
+      const res = RENDER_SCALE
+      const size = (PLAYER_DISPLAY_SIZE + 16) * res
       const au = this.make.graphics({ x: 0, y: 0 }, false)
-      au.lineStyle(3, 0x3d9bff, 0.9)
-      au.strokeCircle(size / 2, size / 2, size / 2 - 3)
-      au.lineStyle(1.5, 0xbfe1ff, 0.9)
-      au.strokeCircle(size / 2, size / 2, size / 2 - 8)
+      au.lineStyle(3 * res, 0x3d9bff, 0.9)
+      au.strokeCircle(size / 2, size / 2, size / 2 - 3 * res)
+      au.lineStyle(1.5 * res, 0xbfe1ff, 0.9)
+      au.strokeCircle(size / 2, size / 2, size / 2 - 8 * res)
       au.generateTexture('shield-aura', size, size)
       au.destroy()
     }
 
-    if (!this.textures.exists('water-droplet')) {
-      const w = this.make.graphics({ x: 0, y: 0 }, false)
-      w.fillStyle(0xe8faff, 1)
-      w.fillRoundedRect(0, 0, 5, 16, 2)
-      w.generateTexture('water-droplet', 5, 16)
-      w.destroy()
-    }
+    // a soft vertical streak, so overlapping ones read as falling water
+    paintCanvas(this, 'water-droplet', 8, 34, (ctx) => {
+      ctx.scale(8 / 34, 1)
+      const gradient = ctx.createRadialGradient(17, 17, 0, 17, 17, 17)
+      gradient.addColorStop(0, 'rgba(232, 250, 255, 1)')
+      gradient.addColorStop(0.5, 'rgba(232, 250, 255, 0.45)')
+      gradient.addColorStop(1, 'rgba(232, 250, 255, 0)')
+      ctx.fillStyle = gradient
+      ctx.fillRect(0, 0, 34, 34)
+    })
 
-    if (!this.textures.exists('steam-puff')) {
-      // layered circles of falling opacity stand in for a soft radial
-      // gradient, so the puff fades at the edges instead of showing a hard rim
-      const size = 28
-      const s = this.make.graphics({ x: 0, y: 0 }, false)
-      s.fillStyle(0xffffff, 0.22)
-      s.fillCircle(size / 2, size / 2, size / 2)
-      s.fillStyle(0xffffff, 0.35)
-      s.fillCircle(size / 2, size / 2, size / 3)
-      s.fillStyle(0xffffff, 0.5)
-      s.fillCircle(size / 2, size / 2, size / 5)
-      s.generateTexture('steam-puff', size, size)
-      s.destroy()
-    }
+    paintCanvas(this, 'steam-puff', 28, 28, (ctx) => {
+      const gradient = ctx.createRadialGradient(14, 14, 0, 14, 14, 14)
+      gradient.addColorStop(0, 'rgba(255, 255, 255, 0.75)')
+      gradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.35)')
+      gradient.addColorStop(1, 'rgba(255, 255, 255, 0)')
+      ctx.fillStyle = gradient
+      ctx.fillRect(0, 0, 28, 28)
+    })
   }
 
   private createWaterfallEffect() {
@@ -688,7 +714,7 @@ export class MainScene extends Phaser.Scene {
         speedY: { min: 180, max: 260 },
         speedX: { min: -6, max: 6 },
         lifespan: 1300,
-        scale: { start: 1, end: 0.4 },
+        scale: { start: 1 / RES, end: 0.6 / RES },
         alpha: { start: 0.5, end: 0 },
         frequency: 55,
         tint: 0xdff6ff,
@@ -703,7 +729,7 @@ export class MainScene extends Phaser.Scene {
         speedY: { min: -55, max: -20 },
         speedX: { min: -14, max: 14 },
         lifespan: { min: 2200, max: 3200 },
-        scale: { start: 0.5, end: 1.6 },
+        scale: { start: 0.5 / RES, end: 1.6 / RES },
         alpha: { start: 0.35, end: 0 },
         frequency: 170,
         tint: 0xf2fbff,
@@ -741,43 +767,9 @@ export class MainScene extends Phaser.Scene {
 
   private createChaser() {
     this.chaserY = this.startY + CHASER_START_OFFSET
-
-    if (!this.textures.exists('storm-wisp')) {
-      const size = 30
-      const g = this.make.graphics({ x: 0, y: 0 }, false)
-      g.fillStyle(0x2d1b3d, 0.35)
-      g.fillCircle(size / 2, size / 2, size / 2)
-      g.fillStyle(0x2d1b3d, 0.5)
-      g.fillCircle(size / 2, size / 2, size / 3)
-      g.generateTexture('storm-wisp', size, size)
-      g.destroy()
-    }
-
     // World-space (not scrollFactor-parallaxed) since its y is compared
     // directly against the player's own world y to detect being caught
-    this.chaserGraphics = this.add.graphics().setDepth(3.5)
-    this.chaserMist = this.add.particles(GAME_WIDTH / 2, this.chaserY, 'storm-wisp', {
-      x: { min: 0, max: GAME_WIDTH },
-      speedY: { min: -50, max: -18 },
-      speedX: { min: -20, max: 20 },
-      lifespan: { min: 900, max: 1400 },
-      scale: { start: 0.7, end: 1.6 },
-      alpha: { start: 0.5, end: 0 },
-      frequency: 60,
-    })
-    this.chaserMist.setDepth(3.6)
-    this.redrawChaser()
-  }
-
-  private redrawChaser() {
-    if (!this.chaserGraphics) return
-    this.chaserGraphics.clear()
-    this.chaserGraphics.fillStyle(0x1a0f24, 0.5)
-    this.chaserGraphics.fillRect(0, this.chaserY + 16, GAME_WIDTH, 4000)
-    this.chaserGraphics.fillStyle(0x1a0f24, 0.75)
-    this.chaserGraphics.fillRect(0, this.chaserY + 30, GAME_WIDTH, 4000)
-    this.chaserGraphics.fillStyle(0x1a0f24, 1)
-    this.chaserGraphics.fillRect(0, this.chaserY + 46, GAME_WIDTH, 4000)
+    this.storm = new StormChaser(this, this.chaserY)
   }
 
   private createAnimations() {
@@ -827,11 +819,11 @@ export class MainScene extends Phaser.Scene {
     // have room to slide before their edges would show; climbing high enough
     // still eventually scrolls the nearer layers away, which reads fine as
     // "climbing above the clouds" rather than a broken layer.
-    const bgScale = Math.max(GAME_WIDTH / 941, this.viewportHeight / 1672, IS_POKI ? this.scale.width / this.cameras.main.zoom / 941 : 0) * 3
+    const bgScale = Math.max(GAME_WIDTH / 941, this.viewportHeight / 1672, FULL_VIEWPORT ? this.scale.width / this.cameras.main.zoom / 941 : 0) * 3
     this.bgLayers = BCG_LAYERS.map((layer, index) => {
       const sprite = this.add.image(GAME_WIDTH / 2, this.viewportHeight / 2, layer.key)
       sprite.setScale(bgScale)
-      sprite.setScrollFactor(IS_POKI ? 1 : 0, layer.parallax)
+      sprite.setScrollFactor(FULL_VIEWPORT ? 1 : 0, layer.parallax)
       sprite.setDepth(-20 + index)
       return sprite
     })
@@ -1320,7 +1312,7 @@ export class MainScene extends Phaser.Scene {
       // display-origin note in create()), so its vertical center - not
       // this.player.y - is what the aura should track
       this.shieldSprite = this.add.sprite(this.player.x, this.player.y + this.player.displayHeight / 2, 'shield-aura')
-      this.shieldSprite.setDepth(5)
+      this.shieldSprite.setDepth(5).setScale(1 / RENDER_SCALE)
     }
     this.shieldSprite.setVisible(true)
     this.emitPowerups()
@@ -1364,6 +1356,7 @@ export class MainScene extends Phaser.Scene {
       color,
       stroke: '#ffffff',
       strokeThickness: 4,
+      resolution: RENDER_SCALE,
     })
     text.setOrigin(0.5)
     text.setDepth(6)
@@ -1543,8 +1536,8 @@ export class MainScene extends Phaser.Scene {
       const gap = this.player.y - this.chaserY
       const riseSpeed = gap < -CHASER_MAX_GAP ? CHASER_CATCHUP_SPEED : CHASER_BASE_SPEED
       this.chaserY -= riseSpeed * (delta / 1000)
-      this.chaserMist?.setY(this.chaserY)
-      this.redrawChaser()
+      const closeness = Phaser.Math.Clamp(1 - (this.chaserY - this.player.y) / 450, 0, 1)
+      this.storm.update(this.chaserY, delta, closeness)
 
       if (this.player.y >= this.chaserY) {
         this.triggerGameOver()

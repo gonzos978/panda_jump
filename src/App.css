@@ -148,27 +148,44 @@
   align-items: center;
   justify-content: center;
   gap: 8%;
-  padding: 11% 12%;
+  padding: 18% 12% 11%;
   box-sizing: border-box;
+}
+
+/* Centred on the wooden sign at the top of the panel artwork. */
+.pause-panel .leaderboard-title {
+  position: absolute;
+  top: 8.2%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  font-size: clamp(18px, 5vw, 24px);
+  line-height: 1;
 }
 
 .pause-resume-btn {
   width: 90%;
   aspect-ratio: 1942 / 809;
+  flex: none;
+  padding: 0;
   border: none;
   background-color: transparent;
   background-repeat: no-repeat;
-  background-size: 100% 100%;
+  background-position: center;
+  background-size: contain;
   cursor: pointer;
 }
 
 .pause-home-btn {
   width: 34%;
   aspect-ratio: 1;
+  flex: none;
+  padding: 0;
   border: none;
   background-color: transparent;
   background-repeat: no-repeat;
-  background-size: 100% 100%;
+  background-position: center;
+  background-size: contain;
   cursor: pointer;
 }
 
@@ -1024,40 +1041,67 @@
   text-align: center;
   pointer-events: none;
 }
-.poki-build .game-frame {
+.full-viewport .game-frame {
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
   background: #aee4ff;
 }
-.poki-build .start-content {
+.full-viewport .start-content {
   width: min(100%, 60dvh);
   padding: min(5vw, 3dvh) min(8vw, 4.8dvh);
 }
-.poki-build .hud {
+.full-viewport .hud {
   width: min(100%, 60dvh);
   left: 50%;
   right: auto;
   transform: translateX(-50%);
   padding-top: max(14px, env(safe-area-inset-top));
 }
-.poki-build .coins-pill { width: min(26%, 15.6dvh); }
-.poki-build .loading-logo { width: min(58%, 35dvh); }
-.poki-build .loading-bar-track { width: min(60%, 36dvh); }
-.poki-build .shop-panel,
-.poki-build .settings-panel,
-.poki-build .achievements-panel,
-.poki-build .leaderboard-panel,
-.poki-build .tutorial-panel,
-.poki-build .nickname-panel { width: min(78%, 47dvh); max-height: 90%; }
-.poki-build .pause-panel { width: min(66%, 40dvh); }
-.poki-build .run-over-wrap { width: min(82%, 49dvh); }
-.poki-build .hud-pause-btn { right: max(18px, calc((100% - 60dvh) / 2 + 18px)); bottom: max(18px, env(safe-area-inset-bottom)); }
-.poki-build .hud-mute-btn { left: max(18px, calc((100% - 60dvh) / 2 + 18px)); bottom: max(18px, env(safe-area-inset-bottom)); }
-.poki-build .save-notice { left: 50%; transform: translateX(-50%); width: min(80%, 48dvh); }
+.full-viewport .coins-pill { width: min(26%, 15.6dvh); }
+.full-viewport .loading-logo { width: min(58%, 35dvh); }
+.full-viewport .loading-bar-track { width: min(60%, 36dvh); }
+.full-viewport .shop-panel,
+.full-viewport .settings-panel,
+.full-viewport .achievements-panel,
+.full-viewport .leaderboard-panel,
+.full-viewport .tutorial-panel,
+.full-viewport .nickname-panel { width: min(78%, 47dvh); max-height: 90%; }
+.full-viewport .pause-panel { width: min(66%, 40dvh); }
+.full-viewport .run-over-wrap { width: min(82%, 49dvh); }
+.full-viewport .hud-pause-btn { right: max(18px, calc((100% - 60dvh) / 2 + 18px)); bottom: max(18px, env(safe-area-inset-bottom)); }
+.full-viewport .hud-mute-btn { left: max(18px, calc((100% - 60dvh) / 2 + 18px)); bottom: max(18px, env(safe-area-inset-bottom)); }
+.full-viewport .save-notice { left: 50%; transform: translateX(-50%); width: min(80%, 48dvh); }
 
-.poki-build .coins-pill { padding-right: min(10vw, 6dvh); top: max(0.5%, env(safe-area-inset-top)); }
+.full-viewport .coins-pill { padding-right: min(10vw, 6dvh); top: max(0.5%, env(safe-area-inset-top)); }
 
-.poki-build .hud { width: var(--play-width, min(100%, 60dvh)); }
-.poki-build .hud-pause-btn { right: max(18px, calc((100% - var(--play-width, 60dvh)) / 2 + 18px)); }
-.poki-build .hud-mute-btn { left: max(18px, calc((100% - var(--play-width, 60dvh)) / 2 + 18px)); }
+.full-viewport .hud { width: var(--play-width, min(100%, 60dvh)); }
+.full-viewport .hud-pause-btn { right: max(18px, calc((100% - var(--play-width, 60dvh)) / 2 + 18px)); }
+.full-viewport .hud-mute-btn { left: max(18px, calc((100% - var(--play-width, 60dvh)) / 2 + 18px)); }
+
+/* Tall enough to show every tip without scrolling. */
+.full-viewport .tutorial-panel { aspect-ratio: 1122 / 1800; }
+.full-viewport .tutorial-list { margin-top: 6%; }
+
+/* Steering is a long press, which must not trigger iOS selection or callouts. */
+.full-viewport .app-shell {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Stack the combo badge and power-up pills under the score panels, whose
+   height follows the play width and the notch/Dynamic Island inset. */
+.full-viewport .game-frame {
+  --hud-bottom: calc(max(14px, env(safe-area-inset-top)) + (var(--play-width, min(100vw, 60dvh)) - 36px) * 0.1725 + 6px);
+}
+.full-viewport .combo-badge { top: var(--hud-bottom); }
+.full-viewport .powerup-status {
+  top: calc(var(--hud-bottom) + 34px);
+  flex-wrap: wrap;
+  width: var(--play-width, min(100%, 60dvh));
+  margin: 0 auto;
+  padding: 0 18px;
+  box-sizing: border-box;
+}

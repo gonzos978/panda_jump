@@ -1,6 +1,7 @@
 import { SpinePlugin } from '@esotericsoftware/spine-phaser-v4'
 import Phaser from 'phaser'
 import { useEffect, useRef } from 'react'
+import { RENDER_SCALE } from './platform'
 import { getMusicEnabled } from './storage'
 import { StartPandaScene } from './scenes/StartPandaScene'
 
@@ -62,8 +63,8 @@ export function StartScreenPanda() {
 
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: WIDTH,
-      height: HEIGHT,
+      width: Math.round(WIDTH * RENDER_SCALE),
+      height: Math.round(HEIGHT * RENDER_SCALE),
       parent: containerRef.current,
       transparent: true,
       scale: {

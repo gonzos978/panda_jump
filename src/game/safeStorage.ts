@@ -1,6 +1,7 @@
 // Keep a coherent session save if storage is blocked, full, or unavailable.
 const session = new Map<string, string>()
 let persistent = true
+let writeListener: ((key: string, value: string) => void) | undefined
 export const safeStorage = {
   getItem(key: string): string | null {
     if (session.has(key)) return session.get(key)!
@@ -9,7 +10,9 @@ export const safeStorage = {
   setItem(key: string, value: string) {
     session.set(key, value)
     try { localStorage.setItem(key, value) } catch { persistent = false }
+    writeListener?.(key, value)
   },
+  onWrite(listener: (key: string, value: string) => void) { writeListener = listener },
   isPersistent() {
     try {
       const key = 'pandajump.storage-check'

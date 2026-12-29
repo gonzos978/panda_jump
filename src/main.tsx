@@ -3,10 +3,11 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { initializePoki } from './game/poki'
-import { IS_POKI } from './game/platform'
+import { FULL_VIEWPORT, IS_IOS, IS_POKI } from './game/platform'
+
+if (FULL_VIEWPORT) document.documentElement.classList.add('full-viewport')
 
 if (IS_POKI) {
-  document.documentElement.classList.add('poki-build')
   window.addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLInputElement) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault()
@@ -15,6 +16,7 @@ if (IS_POKI) {
 }
 
 await initializePoki()
+if (IS_IOS) await (await import('./game/nativeSave')).initializeNativeSave()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

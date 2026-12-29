@@ -1,4 +1,4 @@
-import { IS_POKI } from './game/platform'
+import { HAS_ONLINE_LEADERBOARD, IS_IOS, IS_POKI } from './game/platform'
 import { poki } from './game/poki'
 import { safeStorage } from './game/safeStorage'
 import { useEffect, useRef, useState } from 'react'
@@ -114,7 +114,7 @@ function App() {
       setBest(payload.best)
       setTotalCoins(getCoins())
 
-      if (IS_POKI) return
+      if (!HAS_ONLINE_LEADERBOARD) return
       const name = getPlayerName()
       if (name) {
         submitScore(name, payload.score).catch((err) => console.error('Failed to submit score', err))
@@ -144,7 +144,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (IS_POKI || !showLeaderboard) return
+    if (!HAS_ONLINE_LEADERBOARD || !showLeaderboard) return
     setLeaderboardStatus('loading')
     fetchTopScores(10)
       .then((entries) => {
@@ -366,7 +366,7 @@ function App() {
                   onClick={() => setShowCollection(true)}
                   aria-label="Panda Collection"
                 />
-                {!IS_POKI && (
+                {HAS_ONLINE_LEADERBOARD && (
                 <button
                   type="button"
                   className="icon-btn"
@@ -582,7 +582,7 @@ function App() {
                   <div className="tutorial-list">
                     <div className="tutorial-item">
                       <span className="tutorial-icon">🖐️</span>
-                      <p>Hold and drag to steer. On keyboard, use ← → or A / D. Press Esc or Space to pause.</p>
+                      <p>{IS_IOS ? 'Hold and drag anywhere to steer left or right' : 'Hold and drag to steer. On keyboard, use ← → or A / D. Press Esc or Space to pause.'}</p>
                     </div>
                     <div className="tutorial-item">
                       <span className="tutorial-icon">🐾</span>

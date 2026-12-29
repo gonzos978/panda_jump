@@ -11,9 +11,15 @@
     "dev:poki": "vite --mode poki",
     "build:poki": "tsc -b && vite build --mode poki",
     "preview:poki": "vite preview --outDir dist-poki",
-    "test:poki": "node --test tests/poki.test.mjs"
+    "test:poki": "node --test tests/poki.test.mjs",
+    "dev:ios": "vite --mode ios",
+    "build:ios": "tsc -b && vite build --mode ios && cap sync ios",
+    "open:ios": "cap open ios"
   },
   "dependencies": {
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/preferences": "^8.0.2",
     "@esotericsoftware/spine-phaser-v4": "^4.3.13",
     "firebase": "^12.19.0",
     "phaser": "^4.2.1",
@@ -21,6 +27,7 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",

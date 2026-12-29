@@ -1,7 +1,7 @@
 import { SpinePlugin } from '@esotericsoftware/spine-phaser-v4'
 import Phaser from 'phaser'
 import { useEffect, useRef } from 'react'
-import { IS_POKI } from './platform'
+import { FULL_VIEWPORT, RENDER_SCALE } from './platform'
 import { GAME_HEIGHT, GAME_WIDTH } from './constants'
 import { MainScene } from './scenes/MainScene'
 
@@ -15,6 +15,23 @@ interface PhaserGameProps {
 // across multiple Phaser.Game instances in quick succession, so this game is
 // created once for the page's lifetime and never destroyed on cleanup.
 let sharedGame: Phaser.Game | null = null
+
+// Phaser's own RESIZE mode only draws at CSS resolution. In full-viewport
+// builds the canvas is sized here instead, in real screen pixels, and the
+// scale manager's zoom brings it back to the container's CSS size.
+function fitToContainer(game: Phaser.Game, container: HTMLElement) {
+  const width = Math.round(container.clientWidth * RENDER_SCALE)
+  const height = Math.round(container.clientHeight * RENDER_SCALE)
+  if (!width || !height || !game.isBooted) return
+  if (width !== game.scale.width || height !== game.scale.height) game.scale.resize(width, height)
+}
+
+function watchContainer(game: Phaser.Game, container: HTMLElement) {
+  if (!FULL_VIEWPORT) return
+  const observer = new ResizeObserver(() => fitToContainer(game, container))
+  observer.observe(container)
+  return () => observer.disconnect()
+}
 
 export function PhaserGame({ onReady }: PhaserGameProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -34,15 +51,16 @@ export function PhaserGame({ onReady }: PhaserGameProps) {
         sharedGame.scale.parent = containerRef.current
         sharedGame.scale.getParentBounds()
         sharedGame.scale.refresh()
+        if (FULL_VIEWPORT) fitToContainer(sharedGame, containerRef.current)
       }
       onReady?.(sharedGame)
-      return
+      return watchContainer(sharedGame, containerRef.current)
     }
 
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: GAME_WIDTH,
-      height: GAME_HEIGHT,
+      width: FULL_VIEWPORT ? Math.round(containerRef.current.clientWidth * RENDER_SCALE) || GAME_WIDTH : GAME_WIDTH,
+      height: FULL_VIEWPORT ? Math.round(containerRef.current.clientHeight * RENDER_SCALE) || GAME_HEIGHT : GAME_HEIGHT,
       parent: containerRef.current,
       backgroundColor: '#aee4ff',
       physics: {
@@ -52,8 +70,9 @@ export function PhaserGame({ onReady }: PhaserGameProps) {
         },
       },
       scale: {
-        mode: IS_POKI ? Phaser.Scale.RESIZE : Phaser.Scale.FIT,
-        autoCenter: Phaser.Scale.CENTER_BOTH,
+        mode: FULL_VIEWPORT ? Phaser.Scale.NONE : Phaser.Scale.FIT,
+        zoom: 1 / RENDER_SCALE,
+        autoCenter: FULL_VIEWPORT ? Phaser.Scale.NO_CENTER : Phaser.Scale.CENTER_BOTH,
       },
       plugins: {
         scene: [{ key: 'spine.SpinePlugin', plugin: SpinePlugin, mapping: 'spine' }],
@@ -64,6 +83,7 @@ export function PhaserGame({ onReady }: PhaserGameProps) {
     const game = new Phaser.Game(config)
     sharedGame = game
     onReady?.(game)
+    return watchContainer(game, containerRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

@@ -1,6 +1,7 @@
 import { SkinsAndAnimationBoundsProvider } from '@esotericsoftware/spine-phaser-v4'
 import Phaser from 'phaser'
 import { EventBus } from '../EventBus'
+import { smoothTextures } from '../smoothTextures'
 import { getMusicEnabled } from '../storage'
 
 export class StartPandaScene extends Phaser.Scene {
@@ -20,6 +21,8 @@ export class StartPandaScene extends Phaser.Scene {
     const panda = this.add.spine(0, 0, 'panda-data', 'panda-atlas', {
       boundsProvider: new SkinsAndAnimationBoundsProvider('idle', [], 1 / 30, false),
     })
+
+    smoothTextures(this, ['panda-atlas!panda-idle-1080p.png'])
 
     // the plugin's computed display origin doesn't match where it actually
     // renders the skeleton vertically (a spine-phaser-v4 quirk); pin it to the
