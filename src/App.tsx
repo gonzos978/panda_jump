@@ -513,7 +513,7 @@ function App() {
                       const unlocked = achievement.isUnlocked()
                       return (
                         <div key={achievement.id} className={`achievement-item${unlocked ? ' achievement-unlocked' : ''}`}>
-                          {achievement.icon.startsWith('/') ? (
+                          {achievement.icon.endsWith('.png') ? (
                             <img className="achievement-icon" src={achievement.icon} alt="" />
                           ) : (
                             <span className="achievement-icon achievement-icon-emoji">{achievement.icon}</span>
